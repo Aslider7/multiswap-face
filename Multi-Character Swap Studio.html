@@ -1,0 +1,1210 @@
+<!DOCTYPE html>
+<html lang="ms" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#090d16" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Multi-Character Swap Studio (≤ 30s)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      background: radial-gradient(circle at top, #131b31 0%, #090d16 55%, #060910 100%);
+      color: #f3f4f6;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .glass-card {
+      background: rgba(17, 24, 39, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .drop-zone {
+      border: 2px dashed rgba(99, 102, 241, 0.45);
+      transition: all 0.2s ease;
+    }
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color: #818cf8;
+      background: rgba(99, 102, 241, 0.12);
+    }
+    .engine-pill.active {
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(79, 70, 229, 0.35);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="border-b border-white/10 bg-gray-950/85 sticky top-0 z-40 backdrop-blur-md">
+    <div class="max-w-6xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-600 to-fuchsia-600 flex items-center justify-center font-extrabold text-white shadow-lg shadow-indigo-500/30">
+          MC
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">Multi-Character Swap Studio</h1>
+          <p class="text-[11px] sm:text-xs text-gray-400" data-i18n="subtitle">Dwi-Enjin AI • Video ≤ 30 Saat • Sedia GitHub Pages</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Status Model AI -->
+        <div id="modelStatusBadge" class="text-[11px] px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span data-i18n="loadingAI">Memuat AI...</span>
+        </div>
+
+        <!-- Butang Tetapan API -->
+        <button id="openApiModalBtn" class="text-xs px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 border border-white/10 transition flex items-center gap-1.5">
+          <span>⚙️</span>
+          <span data-i18n="apiSettings">Tetapan API</span>
+        </button>
+
+        <!-- Butang Pro (Hanya muncul jika commercialMode: true) -->
+        <button id="openProModalBtn" class="hidden text-xs px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 text-gray-950 font-bold shadow-md transition">
+          ⭐ PRO
+        </button>
+
+        <!-- Tukar Bahasa -->
+        <button id="langToggleBtn" class="text-xs px-2.5 py-1.5 rounded-lg bg-gray-900 hover:bg-gray-800 text-indigo-300 border border-indigo-500/30 font-semibold transition">
+          BM / EN
+        </button>
+      </div>
+    </div>
+
+    <!-- Bar Suis Dwi-Enjin -->
+    <div class="border-t border-white/5 bg-gray-900/60">
+      <div class="max-w-6xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="inline-flex p-1 rounded-xl bg-gray-950/90 border border-white/10 w-full sm:w-auto">
+          <button id="modeClientBtn" class="engine-pill active flex-1 sm:flex-none text-xs font-semibold px-4 py-2 rounded-lg transition text-gray-300" data-i18n="modeClient">
+            ⚡ Client-Side Pantas (Percuma)
+          </button>
+          <button id="modeApiBtn" class="engine-pill flex-1 sm:flex-none text-xs font-semibold px-4 py-2 rounded-lg transition text-gray-400" data-i18n="modeApi">
+            🚀 Pro AI Cloud API (Karakter Penuh)
+          </button>
+        </div>
+        <p id="engineDescText" class="text-xs text-gray-400" data-i18n="descClient">
+          Tukar wajah secara langsung dalam pelayar tanpa API Key.
+        </p>
+      </div>
+    </div>
+  </header>
+
+  <!-- Kandungan Utama -->
+  <main class="max-w-6xl w-full mx-auto px-4 py-6 flex-1 space-y-6">
+
+    <!-- Notifikasi -->
+    <div id="alertBox" class="hidden rounded-xl p-3.5 text-sm font-medium border"></div>
+
+    <!-- Bahagian 1: Muat Naik Video & Pratonton Hasil -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <!-- Kad Input Video -->
+      <div class="glass-card rounded-2xl p-5 sm:p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-semibold text-white" data-i18n="step1Title">1. Muat Naik Video Sasaran</h2>
+          <span id="maxDurationPill" class="text-xs px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+            Had: ≤ 30.0s
+          </span>
+        </div>
+
+        <div id="videoDropZone" class="drop-zone rounded-xl p-6 text-center cursor-pointer">
+          <input type="file" id="videoInput" accept="video/mp4,video/quicktime,video/webm" class="hidden" />
+          <div class="space-y-2">
+            <svg class="w-10 h-10 mx-auto text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+            <p class="text-sm font-medium text-gray-200" data-i18n="dropText">Klik atau seret fail video ke sini</p>
+            <p class="text-xs text-gray-400" data-i18n="dropSub">MP4, MOV, WEBM (Maksimum 30 saat)</p>
+          </div>
+        </div>
+
+        <div id="videoPreviewContainer" class="hidden space-y-3">
+          <video id="targetVideo" controls playsinline crossorigin="anonymous" class="w-full max-h-60 rounded-xl bg-black border border-white/10"></video>
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-400 bg-gray-900/80 px-3 py-2 rounded-lg">
+            <span id="videoFileName" class="truncate max-w-[180px] text-gray-200">-</span>
+            <span id="videoResBadge" class="text-gray-400">0x0</span>
+            <span id="videoDurationBadge" class="font-semibold text-emerald-400">0.0s</span>
+          </div>
+        </div>
+
+        <button
+          id="scanFacesBtn"
+          disabled
+          class="w-full py-3.5 rounded-xl font-semibold text-sm bg-indigo-600 hover:bg-indigo-500 disabled:bg-gray-800 disabled:text-gray-500 disabled:cursor-not-allowed transition text-white shadow-lg shadow-indigo-600/20"
+          data-i18n="scanBtn"
+        >
+          1. Imbas Subjek dalam Video
+        </button>
+      </div>
+
+      <!-- Kad Hasil Video -->
+      <div class="glass-card rounded-2xl p-5 sm:p-6 flex flex-col justify-between space-y-4">
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-semibold text-white" data-i18n="outputTitle">Hasil Video Multi-Swap</h2>
+            <span id="renderStatusBadge" class="text-xs px-2.5 py-1 rounded-full bg-gray-800 text-gray-400" data-i18n="statusWaiting">
+              Menunggu
+            </span>
+          </div>
+
+          <div id="outputPlaceholder" class="h-60 rounded-xl bg-gray-900/70 border border-white/5 flex flex-col items-center justify-center text-gray-500 text-sm p-6 text-center">
+            <svg class="w-12 h-12 mb-3 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span data-i18n="outputPlaceholder">Pratonton langsung atau log status API akan dipaparkan di sini.</span>
+          </div>
+
+          <canvas id="renderCanvas" class="hidden w-full max-h-60 object-contain rounded-xl bg-black border border-indigo-500/40"></canvas>
+
+          <div id="apiLogBox" class="hidden h-60 overflow-y-auto rounded-xl bg-gray-950 border border-indigo-500/30 p-3.5 font-mono text-xs text-indigo-300 space-y-1.5"></div>
+
+          <video id="outputVideoPlayer" controls playsinline class="hidden w-full max-h-60 rounded-xl bg-black border border-emerald-500/40"></video>
+        </div>
+
+        <div id="progressSection" class="hidden space-y-2">
+          <div class="flex justify-between text-xs text-gray-300">
+            <span id="progressText">Memproses...</span>
+            <span id="progressPercent">0%</span>
+          </div>
+          <div class="w-full bg-gray-800 rounded-full h-2.5 overflow-hidden">
+            <div id="progressBar" class="bg-gradient-to-r from-indigo-500 to-purple-500 h-2.5 rounded-full transition-all duration-150" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div id="outputActions" class="hidden grid grid-cols-2 gap-3">
+          <a
+            id="downloadBtn"
+            href="#"
+            download="multicharacter_swap.webm"
+            class="py-3 rounded-xl font-semibold text-sm bg-emerald-600 hover:bg-emerald-500 transition text-white text-center"
+            data-i18n="downloadBtn"
+          >
+            Muat Turun
+          </a>
+          <button
+            id="resetBtn"
+            class="py-3 rounded-xl font-semibold text-sm bg-gray-800 hover:bg-gray-700 transition text-gray-200 border border-white/10"
+            data-i18n="resetBtn"
+          >
+            Mula Semula
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bahagian 2: Pemetaan Multi-Karakter -->
+    <section id="mappingSection" class="hidden glass-card rounded-2xl p-5 sm:p-6 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-4">
+        <div>
+          <h2 class="text-base font-semibold text-white" data-i18n="step2Title">2. Pemetaan Multi-Karakter</h2>
+          <p class="text-xs text-gray-400" data-i18n="step2Sub">Muat naik gambar rujukan karakter bagi subjek yang ingin ditukar. Biarkan kosong untuk kekal asal.</p>
+        </div>
+
+        <!-- Kawalan Client-Side -->
+        <div id="clientControls" class="flex flex-wrap items-center gap-4 text-xs text-gray-300">
+          <label class="flex items-center gap-2">
+            <span data-i18n="blendLabel">Blend:</span>
+            <input type="range" id="blendOpacity" min="0.5" max="1" step="0.05" value="0.95" class="w-20 accent-indigo-500" />
+          </label>
+          <label class="flex items-center gap-2">
+            <span data-i18n="scaleLabel">Saiz:</span>
+            <input type="range" id="faceScaleAdjust" min="0.85" max="1.35" step="0.05" value="1.15" class="w-20 accent-indigo-500" />
+          </label>
+        </div>
+
+        <!-- Kawalan Pro API -->
+        <div id="apiControls" class="hidden flex flex-wrap items-center gap-4 text-xs text-gray-300">
+          <label class="flex items-center gap-2">
+            <span data-i18n="motionLockLabel">Motion & Lighting Lock:</span>
+            <input type="range" id="motionLockSlider" min="0.3" max="1.0" step="0.05" value="0.85" class="w-24 accent-purple-500" />
+            <span id="motionLockVal" class="font-mono text-purple-300">0.85</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Grid Subjek Unik -->
+      <div id="facesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+
+      <!-- Butang Jana -->
+      <div class="pt-1">
+        <button
+          id="startSwapBtn"
+          class="w-full py-3.5 rounded-xl font-semibold text-sm bg-gradient-to-r from-indigo-600 via-purple-600 to-fuchsia-600 hover:opacity-95 disabled:opacity-50 disabled:cursor-not-allowed transition text-white shadow-lg shadow-purple-600/25"
+          data-i18n="generateBtn"
+        >
+          3. Jana Video Multi-Character Swap Sekarang
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="border-t border-white/5 py-5 text-center text-xs text-gray-500 px-4">
+    Multi-Character Swap Studio • Dual-Engine PWA (face-api.js + BYOK Cloud AI API)
+  </footer>
+
+  <!-- Modal Tetapan API (BYOK) -->
+  <div id="apiModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card rounded-2xl max-w-md w-full p-6 space-y-4 border border-white/15">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white" data-i18n="apiModalTitle">Tetapan Pro Cloud API (BYOK)</h3>
+        <button id="closeApiModalBtn" class="text-gray-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <p class="text-xs text-gray-400" data-i18n="apiModalDesc">
+        Kunci API anda disimpan secara selamat dalam pelayar (localStorage) sahaja untuk pemprosesan Full-Character Swap.
+      </p>
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block text-gray-300 mb-1">Penyedia API (Provider)</label>
+          <select id="apiProvider" class="w-full rounded-lg bg-gray-900 border border-white/10 px-3 py-2.5 text-white">
+            <option value="replicate">Replicate API (Wan 2.1 / Viggle / LivePortrait)</option>
+            <option value="fal">Fal.ai (Character Swap / Kling)</option>
+            <option value="huggingface">Hugging Face Inference / Space</option>
+            <option value="custom">Custom Webhook (Colab / FastAPI / Gradio)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-gray-300 mb-1">Endpoint URL</label>
+          <input type="url" id="apiEndpoint" placeholder="https://api.replicate.com/v1/predictions" class="w-full rounded-lg bg-gray-900 border border-white/10 px-3 py-2.5 text-white" />
+        </div>
+
+        <div>
+          <label class="block text-gray-300 mb-1">API Key / Bearer Token</label>
+          <input type="password" id="apiKeyInput" placeholder="r8_xxxxxxxx atau hf_xxxxxxxx" class="w-full rounded-lg bg-gray-900 border border-white/10 px-3 py-2.5 text-white" />
+        </div>
+
+        <div>
+          <label class="block text-gray-300 mb-1">Model / Version ID (Pilihan)</label>
+          <input type="text" id="apiModelVersion" placeholder="cth: lucataco/animate-anyone..." class="w-full rounded-lg bg-gray-900 border border-white/10 px-3 py-2.5 text-white" />
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="saveApiSettingsBtn" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm transition" data-i18n="saveBtn">
+          Simpan Tetapan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Naik Taraf Pro (Mod Komersial) -->
+  <div id="proModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card rounded-2xl max-w-md w-full p-6 space-y-4 border border-amber-500/30">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-amber-400">⭐ Naik Taraf ke Pro</h3>
+        <button id="closeProModalBtn" class="text-gray-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <ul class="text-xs text-gray-300 space-y-2 list-disc pl-4">
+        <li>Had video penuh sehingga <strong>30 saat</strong> (Percuma: 10 saat).</li>
+        <li>Tukar sehingga <strong>5 subjek serentak</strong> (Percuma: 1 subjek).</li>
+        <li>Akses penuh <strong>Mod Pro AI Cloud API</strong> untuk Full-Character Swap.</li>
+      </ul>
+      <a id="paymentLinkBtn" href="#" target="_blank" class="block w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-gray-950 font-bold text-sm text-center">
+        Dapatkan Kod Akses Pro
+      </a>
+      <div class="border-t border-white/10 pt-3 space-y-2">
+        <label class="block text-xs text-gray-400">Sudah ada kod akses? Masukkan di bawah:</label>
+        <div class="flex gap-2">
+          <input type="text" id="proCodeInput" placeholder="Masukkan kod Pro..." class="flex-1 rounded-lg bg-gray-900 border border-white/10 px-3 py-2 text-xs text-white uppercase" />
+          <button id="unlockProBtn" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white">Buka</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // KONFIGURASI APLIKASI (MOD PERIBADI vs KOMERSIAL FREEMIUM)
+    // =========================================================================
+    const APP_CONFIG = {
+      commercialMode: false, // Tukar ke `true` untuk aktifkan had Freemium & kunci Pro
+      proUnlockCode: "PRO2026",
+      paymentUrl: "https://contoh-link-bayaran.com"
+    };
+
+    const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
+    const MATCH_THRESHOLD = 0.55;
+    const MAX_SUBJECTS_PRO = 5;
+
+    // Kamus Dwibahasa (BM / EN)
+    const I18N = {
+      ms: {
+        subtitle: "Dwi-Enjin AI • Video ≤ 30 Saat • Sedia GitHub Pages",
+        loadingAI: "Memuat AI...",
+        aiReady: "Model AI Sedia",
+        apiSettings: "Tetapan API",
+        modeClient: "⚡ Client-Side Pantas (Percuma)",
+        modeApi: "🚀 Pro AI Cloud API (Karakter Penuh)",
+        descClient: "Tukar wajah secara langsung dalam pelayar tanpa API Key.",
+        descApi: "Tukar muka, badan & pakaian penuh menggunakan API AI pilihan anda (BYOK).",
+        step1Title: "1. Muat Naik Video Sasaran",
+        dropText: "Klik atau seret fail video ke sini",
+        dropSub: "MP4, MOV, WEBM (Maksimum 30 saat)",
+        scanBtn: "1. Imbas Subjek dalam Video",
+        scanningBtn: "Mengimbas subjek...",
+        outputTitle: "Hasil Video Multi-Swap",
+        statusWaiting: "Menunggu",
+        statusProcessing: "Memproses...",
+        statusDone: "Siap",
+        outputPlaceholder: "Pratonton langsung atau log status API akan dipaparkan di sini.",
+        downloadBtn: "Muat Turun",
+        resetBtn: "Mula Semula",
+        step2Title: "2. Pemetaan Multi-Karakter",
+        step2Sub: "Muat naik gambar rujukan karakter bagi subjek yang ingin ditukar. Biarkan kosong untuk kekal asal.",
+        blendLabel: "Blend:",
+        scaleLabel: "Saiz:",
+        motionLockLabel: "Motion & Lighting Lock:",
+        generateBtn: "3. Jana Video Multi-Character Swap Sekarang",
+        apiModalTitle: "Tetapan Pro Cloud API (BYOK)",
+        apiModalDesc: "Kunci API anda disimpan secara selamat dalam pelayar (localStorage) sahaja untuk pemprosesan Full-Character Swap.",
+        saveBtn: "Simpan Tetapan"
+      },
+      en: {
+        subtitle: "Dual-Engine AI • Video ≤ 30s • GitHub Pages Ready",
+        loadingAI: "Loading AI...",
+        aiReady: "AI Model Ready",
+        apiSettings: "API Settings",
+        modeClient: "⚡ Fast Client-Side (Free)",
+        modeApi: "🚀 Pro AI Cloud API (Full Character)",
+        descClient: "Swap faces directly in your browser with zero API Key.",
+        descApi: "Full face, body & outfit replacement using your own Cloud AI API (BYOK).",
+        step1Title: "1. Upload Target Video",
+        dropText: "Click or drag & drop video here",
+        dropSub: "MP4, MOV, WEBM (Max 30 seconds)",
+        scanBtn: "1. Scan Subjects in Video",
+        scanningBtn: "Scanning subjects...",
+        outputTitle: "Multi-Swap Video Output",
+        statusWaiting: "Waiting",
+        statusProcessing: "Processing...",
+        statusDone: "Completed",
+        outputPlaceholder: "Live canvas preview or API polling logs will appear here.",
+        downloadBtn: "Download Video",
+        resetBtn: "Reset",
+        step2Title: "2. Multi-Character Mapping",
+        step2Sub: "Upload a reference character image for each subject you want to swap. Leave blank to keep original.",
+        blendLabel: "Blend:",
+        scaleLabel: "Scale:",
+        motionLockLabel: "Motion & Lighting Lock:",
+        generateBtn: "3. Generate Multi-Character Swap Video",
+        apiModalTitle: "Pro Cloud API Settings (BYOK)",
+        apiModalDesc: "Your API key is stored locally in your browser (localStorage) only for Full-Character Swap processing.",
+        saveBtn: "Save Settings"
+      }
+    };
+
+    // State Aplikasi
+    let currentLang = localStorage.getItem('mcs_lang') || 'ms';
+    let currentEngine = 'client'; // 'client' | 'api'
+    let isProUnlocked = !APP_CONFIG.commercialMode || localStorage.getItem('mcs_pro') === 'true';
+    let modelsLoaded = false;
+    let selectedVideoFile = null;
+    let currentVideoUrl = null;
+    let currentOutputUrl = null;
+    let detectedClusters = []; // [{ id, descriptor, thumb }]
+    let sourceMappings = {};   // { clusterId: { file, dataUrl, preparedFace, prompt } }
+    let isProcessing = false;
+
+    // Elemen DOM
+    const el = (id) => document.getElementById(id);
+    const modelStatusBadge = el('modelStatusBadge');
+    const alertBox = el('alertBox');
+    const videoDropZone = el('videoDropZone');
+    const videoInput = el('videoInput');
+    const videoPreviewContainer = el('videoPreviewContainer');
+    const targetVideo = el('targetVideo');
+    const videoFileName = el('videoFileName');
+    const videoResBadge = el('videoResBadge');
+    const videoDurationBadge = el('videoDurationBadge');
+    const maxDurationPill = el('maxDurationPill');
+    const scanFacesBtn = el('scanFacesBtn');
+    const mappingSection = el('mappingSection');
+    const facesGrid = el('facesGrid');
+    const startSwapBtn = el('startSwapBtn');
+    const outputPlaceholder = el('outputPlaceholder');
+    const renderCanvas = el('renderCanvas');
+    const apiLogBox = el('apiLogBox');
+    const outputVideoPlayer = el('outputVideoPlayer');
+    const progressSection = el('progressSection');
+    const progressBar = el('progressBar');
+    const progressText = el('progressText');
+    const progressPercent = el('progressPercent');
+    const outputActions = el('outputActions');
+    const downloadBtn = el('downloadBtn');
+    const resetBtn = el('resetBtn');
+    const renderStatusBadge = el('renderStatusBadge');
+
+    // =========================================================================
+    // 1. INISIALISASI BAHASA, MOD KOMERSIAL & MODEL AI
+    // =========================================================================
+    function applyLanguage() {
+      const dict = I18N[currentLang];
+      document.querySelectorAll('[data-i18n]').forEach(node => {
+        const key = node.getAttribute('data-i18n');
+        if (dict[key]) node.textContent = dict[key];
+      });
+      el('engineDescText').textContent = currentEngine === 'client' ? dict.descClient : dict.descApi;
+      if (modelsLoaded) {
+        modelStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> ${dict.aiReady}`;
+      }
+      updateLimitsUI();
+    }
+
+    el('langToggleBtn').addEventListener('click', () => {
+      currentLang = currentLang === 'ms' ? 'en' : 'ms';
+      localStorage.setItem('mcs_lang', currentLang);
+      applyLanguage();
+    });
+
+    function getMaxDuration() {
+      return isProUnlocked ? 30.0 : 10.0;
+    }
+
+    function getMaxSubjects() {
+      return isProUnlocked ? MAX_SUBJECTS_PRO : 1;
+    }
+
+    function updateLimitsUI() {
+      const maxD = getMaxDuration();
+      maxDurationPill.textContent = currentLang === 'ms' ? `Had: ≤ ${maxD.toFixed(0)}s` : `Limit: ≤ ${maxD.toFixed(0)}s`;
+      if (APP_CONFIG.commercialMode && !isProUnlocked) {
+        el('openProModalBtn').classList.remove('hidden');
+      } else {
+        el('openProModalBtn').classList.add('hidden');
+      }
+    }
+
+    async function initModels() {
+      try {
+        await Promise.all([
+          faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+          faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODEL_URL),
+          faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL),
+        ]);
+        modelsLoaded = true;
+        modelStatusBadge.className = 'text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 flex items-center gap-1.5';
+        modelStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> ${I18N[currentLang].aiReady}`;
+        if (selectedVideoFile) scanFacesBtn.disabled = false;
+      } catch (err) {
+        modelStatusBadge.className = 'text-[11px] px-2.5 py-1 rounded-full bg-red-500/15 text-red-300 border border-red-500/30';
+        modelStatusBadge.textContent = 'AI Error';
+        showAlert('Gagal memuat turun model AI dari CDN. Semak sambungan internet anda.', 'error');
+      }
+    }
+
+    // Suis Dwi-Enjin
+    el('modeClientBtn').addEventListener('click', () => switchEngine('client'));
+    el('modeApiBtn').addEventListener('click', () => {
+      if (APP_CONFIG.commercialMode && !isProUnlocked) {
+        el('proModal').classList.remove('hidden');
+        return;
+      }
+      switchEngine('api');
+    });
+
+    function switchEngine(mode) {
+      currentEngine = mode;
+      el('modeClientBtn').classList.toggle('active', mode === 'client');
+      el('modeApiBtn').classList.toggle('active', mode === 'api');
+      el('clientControls').classList.toggle('hidden', mode !== 'client');
+      el('apiControls').classList.toggle('hidden', mode !== 'api');
+      el('engineDescText').textContent = mode === 'client' ? I18N[currentLang].descClient : I18N[currentLang].descApi;
+      document.querySelectorAll('.api-prompt-wrap').forEach(w => {
+        w.classList.toggle('hidden', mode !== 'api');
+      });
+    }
+
+    el('motionLockSlider').addEventListener('input', (e) => {
+      el('motionLockVal').textContent = parseFloat(e.target.value).toFixed(2);
+    });
+
+    function showAlert(message, type = 'info') {
+      alertBox.className = 'rounded-xl p-3.5 text-sm font-medium border';
+      if (type === 'error') {
+        alertBox.classList.add('bg-red-950/60', 'border-red-500/40', 'text-red-300');
+      } else if (type === 'success') {
+        alertBox.classList.add('bg-emerald-950/60', 'border-emerald-500/40', 'text-emerald-300');
+      } else {
+        alertBox.classList.add('bg-indigo-950/60', 'border-indigo-500/40', 'text-indigo-300');
+      }
+      alertBox.textContent = message;
+    }
+
+    // =========================================================================
+    // 2. MODAL TETAPAN API (BYOK) & MODAL PRO
+    // =========================================================================
+    const PROVIDER_ENDPOINTS = {
+      replicate: 'https://api.replicate.com/v1/predictions',
+      fal: 'https://queue.fal.run/fal-ai/video-character-swap',
+      huggingface: 'https://api-inference.huggingface.co/models/',
+      custom: ''
+    };
+
+    function loadApiSettings() {
+      const saved = JSON.parse(localStorage.getItem('mcs_api_settings') || '{}');
+      el('apiProvider').value = saved.provider || 'replicate';
+      el('apiEndpoint').value = saved.endpoint || PROVIDER_ENDPOINTS[saved.provider || 'replicate'];
+      el('apiKeyInput').value = saved.apiKey || '';
+      el('apiModelVersion').value = saved.modelVersion || '';
+    }
+
+    el('apiProvider').addEventListener('change', (e) => {
+      const def = PROVIDER_ENDPOINTS[e.target.value];
+      if (def) el('apiEndpoint').value = def;
+    });
+
+    el('openApiModalBtn').addEventListener('click', () => {
+      loadApiSettings();
+      el('apiModal').classList.remove('hidden');
+    });
+    el('closeApiModalBtn').addEventListener('click', () => el('apiModal').classList.add('hidden'));
+    el('saveApiSettingsBtn').addEventListener('click', () => {
+      const settings = {
+        provider: el('apiProvider').value,
+        endpoint: el('apiEndpoint').value.trim(),
+        apiKey: el('apiKeyInput').value.trim(),
+        modelVersion: el('apiModelVersion').value.trim()
+      };
+      localStorage.setItem('mcs_api_settings', JSON.stringify(settings));
+      el('apiModal').classList.add('hidden');
+      showAlert(currentLang === 'ms' ? 'Tetapan API berjaya disimpan dalam pelayar.' : 'API settings saved locally.', 'success');
+    });
+
+    el('paymentLinkBtn').href = APP_CONFIG.paymentUrl;
+    el('openProModalBtn').addEventListener('click', () => el('proModal').classList.remove('hidden'));
+    el('closeProModalBtn').addEventListener('click', () => el('proModal').classList.add('hidden'));
+    el('unlockProBtn').addEventListener('click', () => {
+      const code = el('proCodeInput').value.trim().toUpperCase();
+      if (code === APP_CONFIG.proUnlockCode.toUpperCase()) {
+        isProUnlocked = true;
+        localStorage.setItem('mcs_pro', 'true');
+        el('proModal').classList.add('hidden');
+        updateLimitsUI();
+        showAlert('Akses Pro berjaya dibuka! Semua ciri kini aktif.', 'success');
+      } else {
+        showAlert('Kod akses Pro tidak sah.', 'error');
+      }
+    });
+
+    // =========================================================================
+    // 3. MUAT NAIK VIDEO & VALIDASI DURASI
+    // =========================================================================
+    videoDropZone.addEventListener('click', () => videoInput.click());
+    videoDropZone.addEventListener('dragover', (e) => { e.preventDefault(); videoDropZone.classList.add('dragover'); });
+    videoDropZone.addEventListener('dragleave', () => videoDropZone.classList.remove('dragover'));
+    videoDropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      videoDropZone.classList.remove('dragover');
+      if (e.dataTransfer.files.length) handleVideoFile(e.dataTransfer.files[0]);
+    });
+    videoInput.addEventListener('change', (e) => {
+      if (e.target.files.length) handleVideoFile(e.target.files[0]);
+    });
+
+    function handleVideoFile(file) {
+      if (!file.type.startsWith('video/')) {
+        showAlert('Sila muat naik fail video yang sah (.mp4, .mov, .webm).', 'error');
+        return;
+      }
+
+      if (currentVideoUrl) URL.revokeObjectURL(currentVideoUrl);
+      currentVideoUrl = URL.createObjectURL(file);
+      targetVideo.src = currentVideoUrl;
+      videoFileName.textContent = file.name;
+
+      targetVideo.onloadedmetadata = () => {
+        const duration = targetVideo.duration;
+        const maxD = getMaxDuration();
+        videoDurationBadge.textContent = `${duration.toFixed(1)}s`;
+        videoResBadge.textContent = `${targetVideo.videoWidth}x${targetVideo.videoHeight}`;
+        videoPreviewContainer.classList.remove('hidden');
+
+        if (duration > maxD + 0.5) {
+          videoDurationBadge.className = 'font-semibold text-red-400';
+          selectedVideoFile = null;
+          scanFacesBtn.disabled = true;
+          showAlert(`Durasi video ialah ${duration.toFixed(1)}s. Had maksimum anda ialah ${maxD.toFixed(0)}s.`, 'error');
+        } else {
+          videoDurationBadge.className = 'font-semibold text-emerald-400';
+          selectedVideoFile = file;
+          scanFacesBtn.disabled = !modelsLoaded;
+          showAlert(currentLang === 'ms' ? 'Video sah! Klik "1. Imbas Subjek dalam Video".' : 'Valid video! Click "1. Scan Subjects in Video".', 'success');
+        }
+      };
+    }
+
+    function seekVideo(video, time) {
+      return new Promise((resolve) => {
+        const onSeeked = () => {
+          video.removeEventListener('seeked', onSeeked);
+          resolve();
+        };
+        video.addEventListener('seeked', onSeeked);
+        video.currentTime = time;
+      });
+    }
+
+    // =========================================================================
+    // 4. IMBAS & KELOMPOKKAN SUBJEK UNIK DALAM VIDEO
+    // =========================================================================
+    scanFacesBtn.addEventListener('click', async () => {
+      if (!selectedVideoFile || !modelsLoaded) return;
+
+      scanFacesBtn.disabled = true;
+      scanFacesBtn.textContent = I18N[currentLang].scanningBtn;
+      detectedClusters = [];
+      sourceMappings = {};
+      mappingSection.classList.add('hidden');
+      progressSection.classList.remove('hidden');
+
+      const duration = targetVideo.duration;
+      const sampleCount = Math.min(12, Math.max(4, Math.floor(duration * 1.5)));
+      const tempCanvas = document.createElement('canvas');
+      tempCanvas.width = targetVideo.videoWidth;
+      tempCanvas.height = targetVideo.videoHeight;
+      const ctx = tempCanvas.getContext('2d');
+      const options = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.45 });
+      const maxSubjects = getMaxSubjects();
+
+      try {
+        for (let i = 0; i < sampleCount; i++) {
+          const t = (duration / sampleCount) * i + 0.1;
+          await seekVideo(targetVideo, Math.min(t, duration - 0.1));
+          ctx.drawImage(targetVideo, 0, 0, tempCanvas.width, tempCanvas.height);
+
+          const detections = await faceapi
+            .detectAllFaces(tempCanvas, options)
+            .withFaceLandmarks(true)
+            .withFaceDescriptors();
+
+          for (const det of detections) {
+            if (detectedClusters.length >= maxSubjects) break;
+            let matched = false;
+            for (const cluster of detectedClusters) {
+              if (faceapi.euclideanDistance(det.descriptor, cluster.descriptor) < MATCH_THRESHOLD) {
+                matched = true;
+                break;
+              }
+            }
+            if (!matched) {
+              const box = det.detection.box;
+              const pad = box.width * 0.28;
+              const sx = Math.max(0, box.x - pad);
+              const sy = Math.max(0, box.y - pad);
+              const sw = Math.min(tempCanvas.width - sx, box.width + pad * 2);
+              const sh = Math.min(tempCanvas.height - sy, box.height + pad * 2);
+
+              const cropCanvas = document.createElement('canvas');
+              cropCanvas.width = 160;
+              cropCanvas.height = 160;
+              cropCanvas.getContext('2d').drawImage(tempCanvas, sx, sy, sw, sh, 0, 0, 160, 160);
+
+              detectedClusters.push({
+                id: detectedClusters.length,
+                descriptor: det.descriptor,
+                thumb: cropCanvas.toDataURL('image/jpeg', 0.85)
+              });
+            }
+          }
+
+          const pct = Math.round(((i + 1) / sampleCount) * 100);
+          progressBar.style.width = `${pct}%`;
+          progressPercent.textContent = `${pct}%`;
+          progressText.textContent = `Mengimbas bingkai ${i + 1}/${sampleCount}...`;
+        }
+
+        await seekVideo(targetVideo, 0);
+        progressSection.classList.add('hidden');
+
+        if (detectedClusters.length === 0) {
+          showAlert('Tiada subjek/wajah dikesan dalam video ini. Pastikan wajah jelas dan terang.', 'error');
+        } else {
+          renderFacesGrid();
+          showAlert(`Berjaya mengesan ${detectedClusters.length} subjek unik! Muat naik karakter rujukan di bawah.`, 'success');
+        }
+      } catch (err) {
+        showAlert(`Ralat imbasan: ${err.message}`, 'error');
+      }
+
+      scanFacesBtn.disabled = false;
+      scanFacesBtn.textContent = I18N[currentLang].scanBtn;
+    });
+
+    // =========================================================================
+    // 5. PENYEDIAAN WAJAH SUMBER & GRID PEMETAAN
+    // =========================================================================
+    function getCenter(points) {
+      let x = 0, y = 0;
+      for (const p of points) { x += p.x; y += p.y; }
+      return { x: x / points.length, y: y / points.length };
+    }
+
+    function fileToDataURL(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function prepareSourceFace(dataUrl) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = async () => {
+          const options = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.35 });
+          const det = await faceapi.detectSingleFace(img, options).withFaceLandmarks(true);
+          if (!det) {
+            resolve(null); // Masih sah untuk Mod Pro API (karakter penuh/anime), tetapi tidak untuk Client-Side
+            return;
+          }
+
+          const lm = det.landmarks;
+          const leftEye = getCenter(lm.getLeftEye());
+          const rightEye = getCenter(lm.getRightEye());
+          const nose = getCenter(lm.getNose());
+          const mouth = getCenter(lm.getMouth());
+
+          const dx = rightEye.x - leftEye.x;
+          const dy = rightEye.y - leftEye.y;
+          const eyeDist = Math.hypot(dx, dy);
+          const eyeAngle = Math.atan2(dy, dx);
+          const faceCenterX = (leftEye.x + rightEye.x + nose.x + mouth.x) / 4;
+          const faceCenterY = (leftEye.y + rightEye.y + nose.y + mouth.y) / 4;
+
+          const size = 256;
+          const srcCanvas = document.createElement('canvas');
+          srcCanvas.width = size;
+          srcCanvas.height = size;
+          const sctx = srcCanvas.getContext('2d');
+
+          const scale = (size * 0.36) / eyeDist;
+          sctx.save();
+          sctx.translate(size / 2, size / 2);
+          sctx.rotate(-eyeAngle);
+          sctx.scale(scale, scale);
+          sctx.drawImage(img, -faceCenterX, -faceCenterY);
+          sctx.restore();
+
+          // Feathered oval mask
+          const maskCanvas = document.createElement('canvas');
+          maskCanvas.width = size;
+          maskCanvas.height = size;
+          const mctx = maskCanvas.getContext('2d');
+          const grad = mctx.createRadialGradient(size / 2, size / 2, size * 0.22, size / 2, size / 2, size * 0.46);
+          grad.addColorStop(0, 'rgba(0,0,0,1)');
+          grad.addColorStop(0.75, 'rgba(0,0,0,0.9)');
+          grad.addColorStop(1, 'rgba(0,0,0,0)');
+
+          mctx.save();
+          mctx.translate(size / 2, size / 2);
+          mctx.scale(0.82, 1.0);
+          mctx.translate(-size / 2, -size / 2);
+          mctx.fillStyle = grad;
+          mctx.fillRect(0, 0, size, size);
+          mctx.restore();
+
+          sctx.globalCompositeOperation = 'destination-in';
+          sctx.drawImage(maskCanvas, 0, 0);
+          sctx.globalCompositeOperation = 'source-over';
+
+          resolve({ canvas: srcCanvas, size, normEyeDist: size * 0.36 });
+        };
+        img.onerror = () => reject(new Error('Gagal membaca gambar sumber.'));
+        img.src = dataUrl;
+      });
+    }
+
+    function renderFacesGrid() {
+      facesGrid.innerHTML = '';
+      detectedClusters.forEach((cluster) => {
+        const card = document.createElement('div');
+        card.className = 'bg-gray-900/90 border border-white/10 rounded-xl p-4 space-y-3';
+        card.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-semibold text-white">Subjek #${cluster.id + 1}</span>
+            <span id="badge-${cluster.id}" class="text-[11px] px-2 py-0.5 rounded bg-gray-800 text-gray-400">Kekal Asal</span>
+          </div>
+          <div class="grid grid-cols-2 gap-3 items-center">
+            <div class="text-center space-y-1">
+              <img src="${cluster.thumb}" class="w-full h-24 object-cover rounded-lg border border-white/10" alt="Subjek" />
+              <p class="text-[11px] text-gray-400">Asal</p>
+            </div>
+            <div class="text-center space-y-1">
+              <label class="block w-full h-24 rounded-lg border-2 border-dashed border-gray-700 hover:border-indigo-500 cursor-pointer flex items-center justify-center overflow-hidden bg-gray-950 transition">
+                <input type="file" accept="image/*" class="hidden" />
+                <img id="src-preview-${cluster.id}" class="hidden w-full h-full object-cover" />
+                <span id="src-placeholder-${cluster.id}" class="text-[11px] text-gray-400 px-2">+ Karakter</span>
+              </label>
+              <p class="text-[11px] text-gray-400">Baharu</p>
+            </div>
+          </div>
+          <div class="api-prompt-wrap ${currentEngine === 'api' ? '' : 'hidden'}">
+            <input type="text" id="prompt-${cluster.id}" placeholder="Prompt gaya/kostum (cth: Tactical superhero, glowing eyes)" class="w-full rounded-lg bg-gray-950 border border-white/10 px-2.5 py-2 text-xs text-gray-200 placeholder-gray-500" />
+          </div>
+        `;
+
+        const fileInput = card.querySelector('input[type="file"]');
+        const promptInput = card.querySelector(`#prompt-${cluster.id}`);
+
+        promptInput.addEventListener('input', () => {
+          if (sourceMappings[cluster.id]) {
+            sourceMappings[cluster.id].prompt = promptInput.value.trim();
+          }
+        });
+
+        fileInput.addEventListener('change', async (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+
+          const badgeEl = el(`badge-${cluster.id}`);
+          badgeEl.textContent = 'Menganalisis...';
+          badgeEl.className = 'text-[11px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-300';
+
+          try {
+            const dataUrl = await fileToDataURL(file);
+            const preparedFace = await prepareSourceFace(dataUrl);
+
+            sourceMappings[cluster.id] = {
+              file,
+              dataUrl,
+              preparedFace,
+              prompt: promptInput.value.trim()
+            };
+
+            const imgEl = el(`src-preview-${cluster.id}`);
+            const phEl = el(`src-placeholder-${cluster.id}`);
+            imgEl.src = dataUrl;
+            imgEl.classList.remove('hidden');
+            phEl.classList.add('hidden');
+
+            badgeEl.textContent = preparedFace ? 'Sedia Ditukar' : 'Sedia (Mod API)';
+            badgeEl.className = 'text-[11px] px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300';
+          } catch (err) {
+            delete sourceMappings[cluster.id];
+            badgeEl.textContent = 'Gagal';
+            badgeEl.className = 'text-[11px] px-2 py-0.5 rounded bg-red-500/20 text-red-300';
+            showAlert(err.message, 'error');
+          }
+        });
+
+        facesGrid.appendChild(card);
+      });
+
+      mappingSection.classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 6. JANA VIDEO (CLIENT-SIDE vs PRO CLOUD API)
+    // =========================================================================
+    startSwapBtn.addEventListener('click', async () => {
+      if (isProcessing) return;
+      if (Object.keys(sourceMappings).length === 0) {
+        showAlert('Sila muat naik sekurang-kurangnya satu gambar karakter baharu.', 'error');
+        return;
+      }
+
+      if (currentEngine === 'client') {
+        await runClientSideSwap();
+      } else {
+        await runCloudApiSwap();
+      }
+    });
+
+    // --- ENJIN A: CLIENT-SIDE REAL-TIME CANVAS SWAP ---
+    async function runClientSideSwap() {
+      const validClientMappings = Object.entries(sourceMappings).filter(([_, m]) => m.preparedFace);
+      if (validClientMappings.length === 0) {
+        showAlert('Tiada wajah manusia dikesan pada gambar karakter untuk Mod Client-Side. Gunakan gambar wajah jelas atau tukar ke Mod Pro Cloud API.', 'error');
+        return;
+      }
+
+      isProcessing = true;
+      startSwapBtn.disabled = true;
+      scanFacesBtn.disabled = true;
+      outputPlaceholder.classList.add('hidden');
+      apiLogBox.classList.add('hidden');
+      outputVideoPlayer.classList.add('hidden');
+      outputActions.classList.add('hidden');
+      renderCanvas.classList.remove('hidden');
+      progressSection.classList.remove('hidden');
+
+      renderStatusBadge.textContent = I18N[currentLang].statusProcessing;
+      renderStatusBadge.className = 'text-xs px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-300';
+
+      renderCanvas.width = targetVideo.videoWidth;
+      renderCanvas.height = targetVideo.videoHeight;
+      const ctx = renderCanvas.getContext('2d');
+
+      const canvasStream = renderCanvas.captureStream(25);
+      let combinedStream = canvasStream;
+      try {
+        const videoStream = targetVideo.captureStream ? targetVideo.captureStream() : targetVideo.mozCaptureStream?.();
+        if (videoStream && videoStream.getAudioTracks().length > 0) {
+          combinedStream = new MediaStream([...canvasStream.getVideoTracks(), ...videoStream.getAudioTracks()]);
+        }
+      } catch (e) {
+        console.warn('Audio tidak dapat ditangkap, merakam video sahaja.');
+      }
+
+      const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
+      const recorder = new MediaRecorder(combinedStream, { mimeType, videoBitsPerSecond: 3500000 });
+      const chunks = [];
+      recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+
+      const finished = new Promise((resolve) => {
+        recorder.onstop = () => resolve(URL.createObjectURL(new Blob(chunks, { type: mimeType })));
+      });
+
+      const options = new faceapi.TinyFaceDetectorOptions({ inputSize: 256, scoreThreshold: 0.4 });
+      const duration = targetVideo.duration;
+
+      await seekVideo(targetVideo, 0);
+      recorder.start();
+      targetVideo.play();
+
+      async function renderLoop() {
+        if (targetVideo.paused || targetVideo.ended) {
+          if (recorder.state !== 'inactive') recorder.stop();
+          return;
+        }
+
+        ctx.drawImage(targetVideo, 0, 0, renderCanvas.width, renderCanvas.height);
+        const detections = await faceapi
+          .detectAllFaces(renderCanvas, options)
+          .withFaceLandmarks(true)
+          .withFaceDescriptors();
+
+        const opacity = parseFloat(el('blendOpacity').value);
+        const scaleMult = parseFloat(el('faceScaleAdjust').value);
+
+        for (const det of detections) {
+          let bestId = -1;
+          let bestDist = Infinity;
+          for (const cluster of detectedClusters) {
+            const dist = faceapi.euclideanDistance(det.descriptor, cluster.descriptor);
+            if (dist < bestDist) { bestDist = dist; bestId = cluster.id; }
+          }
+
+          const mapping = sourceMappings[bestId];
+          if (bestDist < MATCH_THRESHOLD && mapping && mapping.preparedFace) {
+            const src = mapping.preparedFace;
+            const lm = det.landmarks;
+            const leftEye = getCenter(lm.getLeftEye());
+            const rightEye = getCenter(lm.getRightEye());
+            const nose = getCenter(lm.getNose());
+            const mouth = getCenter(lm.getMouth());
+
+            const dx = rightEye.x - leftEye.x;
+            const dy = rightEye.y - leftEye.y;
+            const targetEyeDist = Math.hypot(dx, dy);
+            const targetAngle = Math.atan2(dy, dx);
+            const cx = (leftEye.x + rightEye.x + nose.x + mouth.x) / 4;
+            const cy = (leftEye.y + rightEye.y + nose.y + mouth.y) / 4;
+
+            const drawSize = src.size * ((targetEyeDist / src.normEyeDist) * scaleMult);
+
+            ctx.save();
+            ctx.globalAlpha = opacity;
+            ctx.translate(cx, cy);
+            ctx.rotate(targetAngle);
+            ctx.drawImage(src.canvas, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+            ctx.restore();
+          }
+        }
+
+        const pct = Math.min(100, Math.round((targetVideo.currentTime / duration) * 100));
+        progressBar.style.width = `${pct}%`;
+        progressPercent.textContent = `${pct}%`;
+        progressText.textContent = `Memproses langsung (${targetVideo.currentTime.toFixed(1)}s / ${duration.toFixed(1)}s)...`;
+
+        requestAnimationFrame(renderLoop);
+      }
+
+      requestAnimationFrame(renderLoop);
+      const finalUrl = await finished;
+
+      if (currentOutputUrl) URL.revokeObjectURL(currentOutputUrl);
+      currentOutputUrl = finalUrl;
+
+      renderCanvas.classList.add('hidden');
+      outputVideoPlayer.src = finalUrl;
+      outputVideoPlayer.classList.remove('hidden');
+      downloadBtn.href = finalUrl;
+      downloadBtn.download = 'multicharacter_swap.webm';
+      outputActions.classList.remove('hidden');
+
+      progressBar.style.width = '100%';
+      progressPercent.textContent = '100%';
+      progressText.textContent = I18N[currentLang].statusDone;
+      renderStatusBadge.textContent = I18N[currentLang].statusDone;
+      renderStatusBadge.className = 'text-xs px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300';
+      showAlert('Multi-Swap selesai! Anda boleh mainkan atau muat turun video hasil.', 'success');
+
+      isProcessing = false;
+      startSwapBtn.disabled = false;
+      scanFacesBtn.disabled = false;
+    }
+
+    // --- ENJIN B: PRO AI CLOUD API (FULL-CHARACTER SWAP) ---
+    function appendApiLog(msg) {
+      const line = document.createElement('div');
+      line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+      apiLogBox.appendChild(line);
+      apiLogBox.scrollTop = apiLogBox.scrollHeight;
+    }
+
+    async function runCloudApiSwap() {
+      const settings = JSON.parse(localStorage.getItem('mcs_api_settings') || '{}');
+      if (!settings.endpoint || !settings.apiKey) {
+        el('openApiModalBtn').click();
+        showAlert('Sila masukkan Endpoint URL & API Key anda dalam Tetapan API dahulu.', 'error');
+        return;
+      }
+
+      isProcessing = true;
+      startSwapBtn.disabled = true;
+      scanFacesBtn.disabled = true;
+      outputPlaceholder.classList.add('hidden');
+      renderCanvas.classList.add('hidden');
+      outputVideoPlayer.classList.add('hidden');
+      outputActions.classList.add('hidden');
+      apiLogBox.innerHTML = '';
+      apiLogBox.classList.remove('hidden');
+      progressSection.classList.remove('hidden');
+
+      renderStatusBadge.textContent = 'Cloud API...';
+      renderStatusBadge.className = 'text-xs px-2.5 py-1 rounded-full bg-purple-500/20 text-purple-300';
+      progressBar.style.width = '15%';
+      progressPercent.textContent = '15%';
+
+      try {
+        appendApiLog(`Menyediakan payload untuk penyedia: ${settings.provider.toUpperCase()}...`);
+        const videoDataUrl = await fileToDataURL(selectedVideoFile);
+
+        const subjectsPayload = Object.entries(sourceMappings).map(([id, m]) => ({
+          subject_id: Number(id) + 1,
+          reference_image: m.dataUrl,
+          style_prompt: m.prompt || 'Cinematic realistic character replacement, preserve original lighting and motion'
+        }));
+
+        const payload = {
+          version: settings.modelVersion || undefined,
+          input: {
+            video: videoDataUrl,
+            subjects: subjectsPayload,
+            motion_lock_strength: parseFloat(el('motionLockSlider').value)
+          }
+        };
+
+        appendApiLog(`Menghantar permintaan ke ${settings.endpoint}...`);
+        progressBar.style.width = '35%';
+        progressPercent.textContent = '35%';
+
+        const res = await fetch(settings.endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${settings.apiKey}`
+          },
+          body: JSON.stringify(payload)
+        });
+
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(`HTTP ${res.status}: ${errText.slice(0, 180)}`);
+        }
+
+        let data = await res.json();
+        appendApiLog(`Status awal: ${data.status || 'diterima'}`);
+
+        // Polling jika API memulangkan URL status (cth: Replicate / Fal.ai)
+        const pollUrl = data.urls?.get || data.status_url;
+        let pollAttempts = 0;
+        while (pollUrl && data.status && !['succeeded', 'failed', 'canceled', 'COMPLETED'].includes(data.status)) {
+          pollAttempts++;
+          await new Promise(r => setTimeout(r, 3000));
+          const pRes = await fetch(pollUrl, {
+            headers: { 'Authorization': `Bearer ${settings.apiKey}` }
+          });
+          data = await pRes.json();
+          const pct = Math.min(92, 35 + pollAttempts * 6);
+          progressBar.style.width = `${pct}%`;
+          progressPercent.textContent = `${pct}%`;
+          appendApiLog(`Polling #${pollAttempts}: ${data.status}...`);
+        }
+
+        if (data.status === 'failed' || data.error) {
+          throw new Error(data.error || 'Pemprosesan API gagal.');
+        }
+
+        const outputVideoUrl = Array.isArray(data.output) ? data.output[0] : (data.output?.video || data.output || data.video_url);
+        if (!outputVideoUrl) {
+          throw new Error('API berjaya tetapi tiada pautan video output ditemui dalam respons.');
+        }
+
+        appendApiLog('Siap! Memuatkan video hasil...');
+        apiLogBox.classList.add('hidden');
+        outputVideoPlayer.src = outputVideoUrl;
+        outputVideoPlayer.classList.remove('hidden');
+        downloadBtn.href = outputVideoUrl;
+        downloadBtn.download = 'pro_multicharacter_swap.mp4';
+        outputActions.classList.remove('hidden');
+
+        progressBar.style.width = '100%';
+        progressPercent.textContent = '100%';
+        renderStatusBadge.textContent = I18N[currentLang].statusDone;
+        renderStatusBadge.className = 'text-xs px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300';
+        showAlert('Video Pro Multi-Character Swap berjaya dijana!', 'success');
+      } catch (err) {
+        appendApiLog(`RALAT: ${err.message}`);
+        appendApiLog('Tip: Jika ralat CORS berlaku pada pelayar, gunakan Custom Webhook (Colab/FastAPI) yang mengaktifkan CORS.');
+        renderStatusBadge.textContent = 'Ralat API';
+        renderStatusBadge.className = 'text-xs px-2.5 py-1 rounded-full bg-red-500/20 text-red-300';
+        showAlert(`Ralat Cloud API: ${err.message}`, 'error');
+      }
+
+      isProcessing = false;
+      startSwapBtn.disabled = false;
+      scanFacesBtn.disabled = false;
+    }
+
+    // Reset
+    resetBtn.addEventListener('click', () => {
+      if (currentVideoUrl) URL.revokeObjectURL(currentVideoUrl);
+      if (currentOutputUrl) URL.revokeObjectURL(currentOutputUrl);
+      currentVideoUrl = null;
+      currentOutputUrl = null;
+      selectedVideoFile = null;
+      detectedClusters = [];
+      sourceMappings = {};
+      videoInput.value = '';
+      videoPreviewContainer.classList.add('hidden');
+      mappingSection.classList.add('hidden');
+      outputVideoPlayer.classList.add('hidden');
+      outputActions.classList.add('hidden');
+      progressSection.classList.add('hidden');
+      apiLogBox.classList.add('hidden');
+      outputPlaceholder.classList.remove('hidden');
+      scanFacesBtn.disabled = true;
+      renderStatusBadge.textContent = I18N[currentLang].statusWaiting;
+      renderStatusBadge.className = 'text-xs px-2.5 py-1 rounded-full bg-gray-800 text-gray-400';
+      alertBox.classList.add('hidden');
+    });
+
+    // Mulakan
+    applyLanguage();
+    initModels();
+  </script>
+</body>
+</html>
