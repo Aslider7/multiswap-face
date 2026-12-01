@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="ms" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Multi-Face Swap Video (≤ 30s)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background-color: #0b0f19;
+      color: #f3f4f6;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .glass-card {
+      background: rgba(17, 24, 39, 0.75);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .drop-zone {
+      border: 2px dashed rgba(99, 102, 241, 0.4);
+      transition: all 0.2s ease;
+    }
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color: #6366f1;
+      background: rgba(99, 102, 241, 0.08);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="border-b border-gray-800 bg-gray-950/80 sticky top-0 z-30 backdrop-blur">
+    <div class="max-w-6xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center font-bold text-white shadow-lg shadow-indigo-500/30">
+          MS
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight text-white">Multi-Face Swap Studio</h1>
+          <p class="text-xs text-gray-400">Video Pendek Maksimum 30 Saat • Sedia untuk GitHub Pages</p>
+        </div>
+      </div>
+
+      <!-- Konfigurasi Mod / API -->
+      <div class="flex items-center gap-3">
+        <label class="flex items-center gap-2 text-xs text-gray-300 cursor-pointer bg-gray-900 px-3 py-2 rounded-lg border border-gray-800">
+          <input type="checkbox" id="demoModeToggle" checked class="accent-indigo-500 w-4 h-4" />
+          <span>Mod Demo (Tanpa Backend)</span>
+        </label>
+        <input
+          type="text"
+          id="apiUrlInput"
+          placeholder="URL API Backend (cth: https://xxx.ngrok.io)"
+          class="hidden text-xs bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 w-64 text-gray-200 focus:outline-none focus:border-indigo-500"
+        />
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-6xl w-full mx-auto px-4 py-8 flex-1 space-y-8">
+
+    <!-- Status Banner -->
+    <div id="alertBox" class="hidden rounded-xl p-4 text-sm font-medium border"></div>
+
+    <!-- Langkah 1: Muat Naik & Pratonton Video -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="glass-card rounded-2xl p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-semibold text-white">1. Muat Naik Video Sasaran</h2>
+          <span class="text-xs px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+            Had: ≤ 30 Saat
+          </span>
+        </div>
+
+        <div id="videoDropZone" class="drop-zone rounded-xl p-8 text-center cursor-pointer">
+          <input type="file" id="videoInput" accept="video/mp4,video/quicktime,video/webm" class="hidden" />
+          <div class="space-y-2">
+            <svg class="w-10 h-10 mx-auto text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+            <p class="text-sm font-medium text-gray-200">Klik atau seret fail video ke sini</p>
+            <p class="text-xs text-gray-400">Menyokong MP4, MOV, WEBM (Maksimum 30.0 saat)</p>
+          </div>
+        </div>
+
+        <!-- Pratonton Video Sasaran -->
+        <div id="videoPreviewContainer" class="hidden space-y-3">
+          <video id="targetVideoPreview" controls class="w-full max-h-64 rounded-xl bg-black border border-gray-800"></video>
+          <div class="flex items-center justify-between text-xs text-gray-400 bg-gray-900/80 px-3 py-2 rounded-lg">
+            <span id="videoFileName" class="truncate max-w-[200px]">-</span>
+            <span id="videoDurationBadge" class="font-semibold text-emerald-400">0.0s</span>
+          </div>
+        </div>
+
+        <button
+          id="scanFacesBtn"
+          disabled
+          class="w-full py-3 rounded-xl font-semibold text-sm bg-indigo-600 hover:bg-indigo-500 disabled:bg-gray-800 disabled:text-gray-500 disabled:cursor-not-allowed transition text-white shadow-lg shadow-indigo-600/20"
+        >
+          Imbas Wajah Unik dalam Video
+        </button>
+      </div>
+
+      <!-- Hasil Video -->
+      <div class="glass-card rounded-2xl p-6 flex flex-col justify-between space-y-4">
+        <div>
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-base font-semibold text-white">Hasil Video Multi-Swap</h2>
+            <span id="renderStatusBadge" class="text-xs px-2.5 py-1 rounded-full bg-gray-800 text-gray-400">
+              Menunggu
+            </span>
+          </div>
+
+          <div id="outputPlaceholder" class="h-64 rounded-xl bg-gray-900/70 border border-gray-800 flex flex-col items-center justify-center text-gray-500 text-sm p-6 text-center">
+            <svg class="w-12 h-12 mb-3 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            Video yang telah siap ditukar wajah akan dipaparkan di sini.
+          </div>
+
+          <video id="outputVideoPlayer" controls class="hidden w-full max-h-64 rounded-xl bg-black border border-gray-800"></video>
+        </div>
+
+        <!-- Bar Kemajuan -->
+        <div id="progressSection" class="hidden space-y-2">
+          <div class="flex justify-between text-xs text-gray-300">
+            <span id="progressText">Memproses bingkai...</span>
+            <span id="progressPercent">0%</span>
+          </div>
+          <div class="w-full bg-gray-800 rounded-full h-2.5 overflow-hidden">
+            <div id="progressBar" class="bg-indigo-500 h-2.5 rounded-full transition-all duration-200" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <a
+          id="downloadBtn"
+          href="#"
+          download="multiswap_result.mp4"
+          class="hidden w-full py-3 rounded-xl font-semibold text-sm bg-emerald-600 hover:bg-emerald-500 transition text-white text-center"
+        >
+          Muat Turun Video (.MP4)
+        </a>
+      </div>
+    </section>
+
+    <!-- Langkah 2: Pemetaan Multi-Face -->
+    <section id="mappingSection" class="hidden glass-card rounded-2xl p-6 space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-4 border-b border-gray-800 pb-4">
+        <div>
+          <h2 class="text-base font-semibold text-white">2. Padankan Wajah Sasaran dengan Gambar Sumber</h2>
+          <p class="text-xs text-gray-400">Muat naik gambar wajah baharu bagi slot yang ingin ditukar. Biarkan kosong untuk kekalkan wajah asal.</p>
+        </div>
+
+        <div class="flex items-center gap-4 text-xs text-gray-300">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="keepAudioCheck" checked class="accent-indigo-500" />
+            Kekalkan Audio Asal
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="enhanceFaceCheck" class="accent-indigo-500" />
+            Face Enhance (GFPGAN)
+          </label>
+        </div>
+      </div>
+
+      <!-- Grid Wajah -->
+      <div id="facesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+
+      <!-- Butang Jana -->
+      <div class="pt-2">
+        <button
+          id="startSwapBtn"
+          class="w-full py-3.5 rounded-xl font-semibold text-sm bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 transition text-white shadow-lg shadow-indigo-600/25"
+        >
+          3. Jana Video Multi-Face Swap
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="border-t border-gray-900 py-5 text-center text-xs text-gray-500">
+    Multi-Face Swap Video App (≤ 30s) • HTML5 + TailwindCSS + API Ready
+  </footer>
+
+  <script>
+    const MAX_DURATION = 30.0;
+    let selectedVideoFile = null;
+    let detectedFaces = [];
+    let sourceMappings = {};
+
+    // Elemen DOM
+    const demoModeToggle = document.getElementById('demoModeToggle');
+    const apiUrlInput = document.getElementById('apiUrlInput');
+    const alertBox = document.getElementById('alertBox');
+    const videoDropZone = document.getElementById('videoDropZone');
+    const videoInput = document.getElementById('videoInput');
+    const videoPreviewContainer = document.getElementById('videoPreviewContainer');
+    const targetVideoPreview = document.getElementById('targetVideoPreview');
+    const videoFileName = document.getElementById('videoFileName');
+    const videoDurationBadge = document.getElementById('videoDurationBadge');
+    const scanFacesBtn = document.getElementById('scanFacesBtn');
+    const mappingSection = document.getElementById('mappingSection');
+    const facesGrid = document.getElementById('facesGrid');
+    const startSwapBtn = document.getElementById('startSwapBtn');
+    const progressSection = document.getElementById('progressSection');
+    const progressBar = document.getElementById('progressBar');
+    const progressText = document.getElementById('progressText');
+    const progressPercent = document.getElementById('progressPercent');
+    const outputPlaceholder = document.getElementById('outputPlaceholder');
+    const outputVideoPlayer = document.getElementById('outputVideoPlayer');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const renderStatusBadge = document.getElementById('renderStatusBadge');
+
+    // Toggle Mod Demo vs API Backend
+    demoModeToggle.addEventListener('change', () => {
+      if (demoModeToggle.checked) {
+        apiUrlInput.classList.add('hidden');
+      } else {
+        apiUrlInput.classList.remove('hidden');
+      }
+    });
+
+    function showAlert(message, type = 'info') {
+      alertBox.classList.remove('hidden', 'bg-red-950/60', 'border-red-500/40', 'text-red-300', 'bg-emerald-950/60', 'border-emerald-500/40', 'text-emerald-300', 'bg-indigo-950/60', 'border-indigo-500/40', 'text-indigo-300');
+      if (type === 'error') {
+        alertBox.classList.add('bg-red-950/60', 'border-red-500/40', 'text-red-300');
+      } else if (type === 'success') {
+        alertBox.classList.add('bg-emerald-950/60', 'border-emerald-500/40', 'text-emerald-300');
+      } else {
+        alertBox.classList.add('bg-indigo-950/60', 'border-indigo-500/40', 'text-indigo-300');
+      }
+      alertBox.textContent = message;
+    }
+
+    // Drag & Drop Video
+    videoDropZone.addEventListener('click', () => videoInput.click());
+    videoDropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      videoDropZone.classList.add('dragover');
+    });
+    videoDropZone.addEventListener('dragleave', () => videoDropZone.classList.remove('dragover'));
+    videoDropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      videoDropZone.classList.remove('dragover');
+      if (e.dataTransfer.files.length) handleVideoFile(e.dataTransfer.files[0]);
+    });
+    videoInput.addEventListener('change', (e) => {
+      if (e.target.files.length) handleVideoFile(e.target.files[0]);
+    });
+
+    function handleVideoFile(file) {
+      if (!file.type.startsWith('video/')) {
+        showAlert('Sila muat naik fail video yang sah (.mp4, .mov, .webm).', 'error');
+        return;
+      }
+
+      const url = URL.createObjectURL(file);
+      targetVideoPreview.src = url;
+      videoFileName.textContent = file.name;
+
+      targetVideoPreview.onloadedmetadata = () => {
+        const duration = targetVideoPreview.duration;
+        videoDurationBadge.textContent = `${duration.toFixed(1)} saat`;
+
+        if (duration > MAX_DURATION + 0.5) {
+          videoDurationBadge.className = 'font-semibold text-red-400';
+          selectedVideoFile = null;
+          scanFacesBtn.disabled = true;
+          videoPreviewContainer.classList.remove('hidden');
+          showAlert(`Durasi video ialah ${duration.toFixed(1)} saat. Had maksimum ialah 30.0 saat.`, 'error');
+        } else {
+          videoDurationBadge.className = 'font-semibold text-emerald-400';
+          selectedVideoFile = file;
+          scanFacesBtn.disabled = false;
+          videoPreviewContainer.classList.remove('hidden');
+          showAlert('Video sah! Klik "Imbas Wajah Unik dalam Video" untuk meneruskan.', 'success');
+        }
+      };
+    }
+
+    // Imbas Wajah
+    scanFacesBtn.addEventListener('click', async () => {
+      if (!selectedVideoFile) return;
+
+      scanFacesBtn.disabled = true;
+      scanFacesBtn.textContent = 'Mengimbas wajah...';
+      sourceMappings = {};
+
+      if (demoModeToggle.checked) {
+        // Simulasi pengesanan 3 wajah unik dalam Mod Demo
+        await new Promise((r) => setTimeout(r, 1200));
+        detectedFaces = [
+          { id: 0, label: 'Wajah Sasaran #1', thumb: createPlaceholderAvatar('W1', '#4f46e5') },
+          { id: 1, label: 'Wajah Sasaran #2', thumb: createPlaceholderAvatar('W2', '#7c3aed') },
+          { id: 2, label: 'Wajah Sasaran #3', thumb: createPlaceholderAvatar('W3', '#2563eb') },
+        ];
+        renderFacesGrid();
+        showAlert('Mod Demo: 3 wajah unik berjaya dikesan. Muat naik gambar sumber bagi wajah yang ingin ditukar.', 'success');
+      } else {
+        const apiUrl = apiUrlInput.value.trim().replace(/\/$/, '');
+        if (!apiUrl) {
+          showAlert('Sila masukkan URL API Backend atau aktifkan Mod Demo.', 'error');
+          scanFacesBtn.disabled = false;
+          scanFacesBtn.textContent = 'Imbas Wajah Unik dalam Video';
+          return;
+        }
+
+        try {
+          const formData = new FormData();
+          formData.append('video', selectedVideoFile);
+          const res = await fetch(`${apiUrl}/api/scan`, { method: 'POST', body: formData });
+          if (!res.ok) throw new Error('Gagal mengimbas video dari pelayan API.');
+          const data = await res.json();
+          detectedFaces = data.faces || [];
+          renderFacesGrid();
+          showAlert(`${detectedFaces.length} wajah unik dikesan dari pelayan API.`, 'success');
+        } catch (err) {
+          showAlert(`Ralat API: ${err.message}`, 'error');
+        }
+      }
+
+      scanFacesBtn.disabled = false;
+      scanFacesBtn.textContent = 'Imbas Wajah Unik dalam Video';
+    });
+
+    function createPlaceholderAvatar(text, color) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 160;
+      canvas.height = 160;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 160, 160);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 48px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, 80, 80);
+      return canvas.toDataURL();
+    }
+
+    function renderFacesGrid() {
+      facesGrid.innerHTML = '';
+      detectedFaces.forEach((face) => {
+        const card = document.createElement('div');
+        card.className = 'bg-gray-900/90 border border-gray-800 rounded-xl p-4 space-y-3';
+        card.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-semibold text-white">${face.label}</span>
+            <span id="badge-${face.id}" class="text-[11px] px-2 py-0.5 rounded bg-gray-800 text-gray-400">Kekal Asal</span>
+          </div>
+          <div class="grid grid-cols-2 gap-3 items-center">
+            <div class="text-center space-y-1">
+              <img src="${face.thumb}" class="w-full h-24 object-cover rounded-lg border border-gray-700" alt="${face.label}" />
+              <p class="text-[11px] text-gray-400">Sasaran</p>
+            </div>
+            <div class="text-center space-y-1">
+              <label class="block w-full h-24 rounded-lg border-2 border-dashed border-gray-700 hover:border-indigo-500 cursor-pointer flex items-center justify-center overflow-hidden bg-gray-950 transition">
+                <input type="file" accept="image/*" class="hidden" data-face-id="${face.id}" />
+                <img id="src-preview-${face.id}" class="hidden w-full h-full object-cover" />
+                <span id="src-placeholder-${face.id}" class="text-[11px] text-gray-400 px-2">+ Muat Naik Sumber</span>
+              </label>
+              <p class="text-[11px] text-gray-400">Gambar Sumber</p>
+            </div>
+          </div>
+        `;
+
+        const fileInput = card.querySelector('input[type="file"]');
+        fileInput.addEventListener('change', (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          sourceMappings[face.id] = file;
+          const imgEl = document.getElementById(`src-preview-${face.id}`);
+          const placeholderEl = document.getElementById(`src-placeholder-${face.id}`);
+          const badgeEl = document.getElementById(`badge-${face.id}`);
+
+          imgEl.src = URL.createObjectURL(file);
+          imgEl.classList.remove('hidden');
+          placeholderEl.classList.add('hidden');
+          badgeEl.textContent = 'Akan Ditukar';
+          badgeEl.className = 'text-[11px] px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300';
+        });
+
+        facesGrid.appendChild(card);
+      });
+
+      mappingSection.classList.remove('hidden');
+    }
+
+    // Jana Video Multi-Face Swap
+    startSwapBtn.addEventListener('click', async () => {
+      const mappedIds = Object.keys(sourceMappings);
+      if (mappedIds.length === 0) {
+        showAlert('Sila muat naik sekurang-kurangnya satu gambar sumber untuk ditukar.', 'error');
+        return;
+      }
+
+      startSwapBtn.disabled = true;
+      progressSection.classList.remove('hidden');
+      renderStatusBadge.textContent = 'Memproses...';
+      renderStatusBadge.className = 'text-xs px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-300';
+
+      if (demoModeToggle.checked) {
+        for (let p = 0; p <= 100; p += 10) {
+          progressBar.style.width = `${p}%`;
+          progressPercent.textContent = `${p}%`;
+          progressText.textContent = p < 85 ? 'Menukar bingkai wajah (Simulasi)...' : 'Menggabungkan audio asal...';
+          await new Promise((r) => setTimeout(r, 250));
+        }
+
+        const demoOutputUrl = URL.createObjectURL(selectedVideoFile);
+        outputPlaceholder.classList.add('hidden');
+        outputVideoPlayer.src = demoOutputUrl;
+        outputVideoPlayer.classList.remove('hidden');
+        downloadBtn.href = demoOutputUrl;
+        downloadBtn.classList.remove('hidden');
+        renderStatusBadge.textContent = 'Siap (Demo)';
+        renderStatusBadge.className = 'text-xs px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300';
+        showAlert('Selesai! (Dalam Mod Demo, video asal dipaparkan. Sambungkan API Python untuk pemprosesan sebenar.)', 'success');
+      } else {
+        const apiUrl = apiUrlInput.value.trim().replace(/\/$/, '');
+        try {
+          const formData = new FormData();
+          formData.append('video', selectedVideoFile);
+          formData.append('keep_audio', document.getElementById('keepAudioCheck').checked);
+          formData.append('enhance_face', document.getElementById('enhanceFaceCheck').checked);
+          mappedIds.forEach((id) => {
+            formData.append(`source_${id}`, sourceMappings[id]);
+          });
+
+          progressBar.style.width = '50%';
+          progressPercent.textContent = '50%';
+          progressText.textContent = 'Menghantar ke pelayan GPU...';
+
+          const res = await fetch(`${apiUrl}/api/swap`, { method: 'POST', body: formData });
+          if (!res.ok) throw new Error('Pemprosesan gagal di pelayan API.');
+          const blob = await res.blob();
+          const resultUrl = URL.createObjectURL(blob);
+
+          progressBar.style.width = '100%';
+          progressPercent.textContent = '100%';
+          progressText.textContent = 'Siap!';
+
+          outputPlaceholder.classList.add('hidden');
+          outputVideoPlayer.src = resultUrl;
+          outputVideoPlayer.classList.remove('hidden');
+          downloadBtn.href = resultUrl;
+          downloadBtn.classList.remove('hidden');
+          renderStatusBadge.textContent = 'Siap';
+          renderStatusBadge.className = 'text-xs px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300';
+          showAlert('Video Multi-Face Swap berjaya dijana!', 'success');
+        } catch (err) {
+          showAlert(`Ralat Pemprosesan: ${err.message}`, 'error');
+          renderStatusBadge.textContent = 'Ralat';
+          renderStatusBadge.className = 'text-xs px-2.5 py-1 rounded-full bg-red-500/20 text-red-300';
+        }
+      }
+
+      startSwapBtn.disabled = false;
+    });
+  </script>
+</body>
+</html>
